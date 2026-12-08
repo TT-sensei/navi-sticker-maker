@@ -206,7 +206,7 @@ function renderChars(){
  $('charList').querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();let i=+b.dataset.del;characters.splice(i,1);if(selectedChar===i)selectedChar=-1;else if(selectedChar>i)selectedChar--;renderChars();save(false)}));
 }
 const navianCharacters=[{id:'riku',label:'りく',job:'忍者'},{id:'sora',label:'そら',job:'剣士'},{id:'kai',label:'かい',job:'魔導士'},{id:'saku',label:'さく',job:'僧侶'},{id:'tsuki',label:'つき',job:'アーチャー'},{id:'nami',label:'なみ',job:'騎士'}];
-const navianExpressions=[{key:'smile',file:'01-normal-smile',label:'笑顔'},{key:'happy',file:'02-happy',label:'喜び'},{key:'encourage',file:'07-encouraging',label:'励まし'}];
+const navianExpressions=[{key:'smile',file:'01-normal-smile',label:'笑顔'},{key:'happy',file:'02-happy',label:'喜び'},{key:'encourage',file:'07-encouraging',label:'励まし'},{key:'celebrate',file:'08-celebrating',label:'お祝い'},{key:'confident',file:'10-confident',label:'自信'}];
 const navianCharacterBase='https://tt-sensei.github.io/navi-character-/assets/web/characters/';
 const navianBase='https://tt-sensei.github.io/navi-character-/assets/web/fantasy/';
 let navianFilter='all';
