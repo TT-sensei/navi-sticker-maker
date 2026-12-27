@@ -114,7 +114,7 @@ textarea{resize:vertical;min-height:68px}
  <div class="upper">
  <aside class="panel pick">
   <div class="section">
-   <h2>1. ナビアン図鑑から選ぶ</h2>
+   <h2>1. イラスト図鑑から選ぶ</h2>
    <div class="navian-library">
     <div class="navian-head"><strong>ナビキャラ公開素材</strong><span id="navianCount">読み込み準備中</span></div>
     <div class="navian-filters" id="navianFilters">
@@ -124,8 +124,10 @@ textarea{resize:vertical;min-height:68px}
      <button class="navian-filter" data-set="zakoEvolved" type="button">エボナビ（117）</button>
      <button class="navian-filter" data-set="zakoLastevo" type="button">ラスナビ（117）</button>
      <button class="navian-filter" data-set="boss" type="button">ボスナビ（51）</button>
+     <button class="navian-filter" data-set="groups" type="button">集合絵</button>
+     <button class="navian-filter" data-set="items" type="button">道具・学用品</button>
     </div>
-    <input class="navian-search" id="navianSearch" type="search" placeholder="名前で検索（例：ぷるん、ドラゴン）" aria-label="ナビアンを検索">
+    <input class="navian-search" id="navianSearch" type="search" placeholder="名前で検索（例：ぷるん、ドラゴン、福笑い）" aria-label="ナビアンを検索">
     <div class="navian-grid" id="navianGrid"></div>
    </div>
    <p class="small">イラストは教育用なら自由に使えます。画像をタップすると、ひとこと付きのシールがシートにすぐ追加されます。画像はナビキャラの公開サイトから直接表示します。</p>
@@ -210,22 +212,25 @@ const navianExpressions=[{key:'smile',file:'01-normal-smile',label:'笑顔'},{ke
 const navianCharacterBase='https://tt-sensei.github.io/navi-character-/assets/web/characters/';
 const navianBase='https://tt-sensei.github.io/navi-character-/assets/web/fantasy/';
 let navianFilter='all';
+let catalogAssets={groups:[],items:[]};
 function renderNavianLibrary(){
  const query=$('navianSearch').value.trim().toLowerCase();
  let items=[];
  if(navianFilter==='all'||navianFilter==='characters') items.push(...navianCharacters.flatMap(c=>navianExpressions.map(e=>({kind:'character',id:c.id+':'+e.key,name:c.id,label:c.label+'（'+e.label+'）',src:navianCharacterBase+c.id+'/expressions/'+e.file+'.webp'}))));
- if(navianFilter!=='characters'){
+ if(navianFilter!=='characters'&&navianFilter!=='groups'&&navianFilter!=='items'){
   const sets=navianFilter==='all'?navianSets:navianSets.filter(s=>s.id===navianFilter);
   items.push(...sets.flatMap(set=>set.names.map(name=>({kind:'monster',set,name,label:navianNames[name]||name.replace(/-/g,' '),src:navianBase+set.path+'/'+name+'.webp'}))));
  }
+ if(navianFilter==='all'||navianFilter==='groups') items.push(...catalogAssets.groups);
+ if(navianFilter==='all'||navianFilter==='items') items.push(...catalogAssets.items);
  items=items.filter(item=>!query||item.label.toLowerCase().includes(query)||item.name.toLowerCase().includes(query));
  $('navianCount').textContent=items.length+'件';
- $('navianGrid').innerHTML=items.map(item=>{const id=item.kind==='character'?'navichar:'+item.id:'navian:'+item.set.id+':'+item.name;const active=characters.some((c,i)=>c.id===id&&i===selectedChar);return '<button class="navian-card '+(active?'active':'')+'" type="button" data-navian-id="'+id+'" data-navian-name="'+escapeHtml(item.label)+'" data-navian-src="'+item.src+'"><img loading="lazy" src="'+item.src+'" alt="'+escapeHtml(item.label)+'"><span>'+escapeHtml(item.label)+'</span></button>';}).join('')||'<div class="navian-empty">見つかりませんでした。別の言葉で検索してね。</div>';
+ $('navianGrid').innerHTML=items.map(item=>{const id=item.kind==='character'?'navichar:'+item.id:item.kind==='asset'?'asset:'+item.id:'navian:'+item.set.id+':'+item.name;const active=characters.some((c,i)=>c.id===id&&i===selectedChar);return '<button class="navian-card '+(active?'active':'')+'" type="button" data-navian-id="'+id+'" data-navian-name="'+escapeHtml(item.label)+'" data-navian-src="'+item.src+'"><img loading="lazy" src="'+item.src+'" alt="'+escapeHtml(item.label)+'"><span>'+escapeHtml(item.label)+'</span></button>';}).join('')||'<div class="navian-empty">見つかりませんでした。別の言葉で検索してね。</div>';
  $('navianGrid').querySelectorAll('[data-navian-id]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.navianId;let i=characters.findIndex(c=>c.id===id);if(i<0){characters.push({id,name:btn.dataset.navianName,src:btn.dataset.navianSrc,source:id.startsWith('navichar:')?'navian-character-site':'navian-site'});i=characters.length-1;}selectedChar=i;renderChars();renderNavianLibrary();const text=$('phrase').value.trim()||'ナイス！';addSticker(text);showToast(btn.dataset.navianName+' を追加しました');}));
  const charCount=navianCharacters.length*navianExpressions.length;
- const setCounts={all:charCount+navianSets.reduce((a,s)=>a+s.names.length,0),characters:charCount};
+ const setCounts={all:charCount+navianSets.reduce((a,s)=>a+s.names.length,0)+catalogAssets.groups.length+catalogAssets.items.length,characters:charCount,groups:catalogAssets.groups.length,items:catalogAssets.items.length};
  navianSets.forEach(s=>setCounts[s.id]=s.names.length);
- const setLabels={all:'すべて',characters:'ナビキャラ',zako:'ナビアン',zakoEvolved:'エボナビ',zakoLastevo:'ラスナビ',boss:'ボスナビ'};
+ const setLabels={all:'すべて',characters:'ナビキャラ',zako:'ナビアン',zakoEvolved:'エボナビ',zakoLastevo:'ラスナビ',boss:'ボスナビ',groups:'集合絵',items:'道具・学用品'};
  document.querySelectorAll('[data-set]').forEach(btn=>{btn.classList.toggle('active',btn.dataset.set===navianFilter);const base=setLabels[btn.dataset.set];if(base&&setCounts[btn.dataset.set]!=null)btn.textContent=base+'（'+setCounts[btn.dataset.set]+'）';});
 }
 $('navianFilters').addEventListener('click',e=>{const btn=e.target.closest('[data-set]');if(!btn)return;navianFilter=btn.dataset.set;renderNavianLibrary();});
@@ -307,11 +312,26 @@ async function loadCatalog(){
   if(!res.ok)return;
   const data=await res.json();
   const m=data&&data.fantasy&&data.fantasy.monsters;
-  if(!m)return;
-  const sets=[['zako','ナビアン'],['zakoEvolved','エボナビ'],['zakoLastevo','ラスナビ'],['boss','ボスナビ']].filter(([k])=>Array.isArray(m[k])&&m[k].length).map(([k,label])=>({id:k,label,path:'monsters/'+({zako:'zako',zakoEvolved:'zako-evolved',zakoLastevo:'zako-lastevo',boss:'boss'})[k],names:m[k]}));
-  if(!sets.length)return;
-  navianSets.length=0;navianSets.push(...sets);
-  if(m.displayNamesJa){Object.keys(navianNames).forEach(k=>delete navianNames[k]);Object.assign(navianNames,m.displayNamesJa)}
+  if(m){
+   const sets=[['zako','ナビアン'],['zakoEvolved','エボナビ'],['zakoLastevo','ラスナビ'],['boss','ボスナビ']].filter(([k])=>Array.isArray(m[k])&&m[k].length).map(([k,label])=>({id:k,label,path:'monsters/'+({zako:'zako',zakoEvolved:'zako-evolved',zakoLastevo:'zako-lastevo',boss:'boss'})[k],names:m[k]}));
+   if(sets.length){navianSets.length=0;navianSets.push(...sets);}
+   if(m.displayNamesJa){Object.keys(navianNames).forEach(k=>delete navianNames[k]);Object.assign(navianNames,m.displayNamesJa)}
+  }
+  const base='https://tt-sensei.github.io/navi-character-/';
+  const slugOf=f=>String(f).replace(/\.[^.]+$/,'');
+  const cleanName=v=>String(v||'').replace(/（[^）]*）/g,'').replace(/、.*$/,'').trim();
+  const groupSections=[
+   [data.groups,'assets/web/groups','6人の集合絵'],
+   [data.fantasy&&data.fantasy.groups,(data.fantasy&&data.fantasy.groups&&data.fantasy.groups.webBasePath)||'assets/web/fantasy/groups','ファンタジー集合絵'],
+  ];
+  catalogAssets.groups=groupSections.flatMap(([section,webBase,fallback])=>{
+   if(!section||!Array.isArray(section.files))return[];
+   return section.files.map(file=>{const slug=slugOf(file);const desc=(section.usage||{})[slug]||(section.usage||{})[slug.replace(/^group-/,'')]||'';return{kind:'asset',id:'groups:'+webBase+'/'+slug,name:slug,label:cleanName(desc)||fallback,src:base+webBase.replace(/\/$/,'')+'/'+slug+'.webp'};});
+  });
+  if(data.items&&Array.isArray(data.items.files)){
+   const webBase=(data.items.webBasePath||'assets/web/items').replace(/\/$/,'');
+   catalogAssets.items=data.items.files.map(file=>{const slug=slugOf(file);return{kind:'asset',id:'items:'+slug,name:slug,label:(data.items.usage||{})[slug]||slug,src:base+webBase+'/'+slug+'.webp'};});
+  }
   renderNavianLibrary();
  }catch(e){/* 読めないときは埋め込みデータで続ける */}
 }
