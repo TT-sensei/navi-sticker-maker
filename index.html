@@ -125,10 +125,15 @@ textarea{resize:vertical;min-height:68px}
      <button class="navian-filter" data-set="zakoLastevo" type="button">ラスナビ（117）</button>
      <button class="navian-filter" data-set="boss" type="button">ボスナビ（51）</button>
      <button class="navian-filter" data-set="groups" type="button">集合絵</button>
+     <button class="navian-filter" data-set="scenes" type="button">日常・学習</button>
      <button class="navian-filter" data-set="items" type="button">道具・学用品</button>
+     <button class="navian-filter" data-set="toys" type="button">おもちゃ</button>
+     <button class="navian-filter" data-set="words" type="button">ことば</button>
+     <button class="navian-filter" data-set="backgrounds" type="button">背景</button>
     </div>
     <input class="navian-search" id="navianSearch" type="search" placeholder="名前で検索（例：ぷるん、ドラゴン、福笑い）" aria-label="ナビアンを検索">
     <div class="navian-grid" id="navianGrid"></div>
+    <button class="btn" id="navianMore" type="button" style="width:100%;margin-top:8px" hidden>もっと見る</button>
    </div>
    <p class="small">イラストは教育用なら自由に使えます。画像をタップすると、ひとこと付きのシールがシートにすぐ追加されます。画像はナビキャラの公開サイトから直接表示します。</p>
    <p class="small"><a class="source-link" href="https://tt-sensei.github.io/navi-character-/" target="_blank" rel="noopener">ナビキャラ素材サイトを開く ↗</a></p>
@@ -212,29 +217,33 @@ const navianExpressions=[{key:'smile',file:'01-normal-smile',label:'笑顔'},{ke
 const navianCharacterBase='https://tt-sensei.github.io/navi-character-/assets/web/characters/';
 const navianBase='https://tt-sensei.github.io/navi-character-/assets/web/fantasy/';
 let navianFilter='all';
-let catalogAssets={groups:[],items:[]};
+let catalogAssets={characters:null,groups:[],scenes:[],items:[],toys:[],words:[],backgrounds:[]};
+let navianShowLimit=240;
 function renderNavianLibrary(){
  const query=$('navianSearch').value.trim().toLowerCase();
  let items=[];
- if(navianFilter==='all'||navianFilter==='characters') items.push(...navianCharacters.flatMap(c=>navianExpressions.map(e=>({kind:'character',id:c.id+':'+e.key,name:c.id,label:c.label+'（'+e.label+'）',src:navianCharacterBase+c.id+'/expressions/'+e.file+'.webp'}))));
- if(navianFilter!=='characters'&&navianFilter!=='groups'&&navianFilter!=='items'){
+ if(navianFilter==='all'||navianFilter==='characters') items.push(...(catalogAssets.characters||navianCharacters.flatMap(c=>navianExpressions.map(e=>({kind:'character',id:c.id+':'+e.key,name:c.id,label:c.label+'（'+e.label+'）',src:navianCharacterBase+c.id+'/expressions/'+e.file+'.webp'})))));
+ if(!['characters','groups','scenes','items','toys','words','backgrounds'].includes(navianFilter)){
   const sets=navianFilter==='all'?navianSets:navianSets.filter(s=>s.id===navianFilter);
   items.push(...sets.flatMap(set=>set.names.map(name=>({kind:'monster',set,name,label:navianNames[name]||name.replace(/-/g,' '),src:navianBase+set.path+'/'+name+'.webp'}))));
  }
- if(navianFilter==='all'||navianFilter==='groups') items.push(...catalogAssets.groups);
- if(navianFilter==='all'||navianFilter==='items') items.push(...catalogAssets.items);
- items=items.filter(item=>!query||item.label.toLowerCase().includes(query)||item.name.toLowerCase().includes(query));
+ ['groups','scenes','items','toys','words','backgrounds'].forEach(cat=>{if(navianFilter==='all'||navianFilter===cat)items.push(...catalogAssets[cat]);});
+ items=items.filter(item=>!query||item.label.toLowerCase().includes(query)||item.name.toLowerCase().includes(query)||(item.keywords||'').toLowerCase().includes(query));
  $('navianCount').textContent=items.length+'件';
- $('navianGrid').innerHTML=items.map(item=>{const id=item.kind==='character'?'navichar:'+item.id:item.kind==='asset'?'asset:'+item.id:'navian:'+item.set.id+':'+item.name;const active=characters.some((c,i)=>c.id===id&&i===selectedChar);return '<button class="navian-card '+(active?'active':'')+'" type="button" data-navian-id="'+id+'" data-navian-name="'+escapeHtml(item.label)+'" data-navian-src="'+item.src+'"><img loading="lazy" src="'+item.src+'" alt="'+escapeHtml(item.label)+'"><span>'+escapeHtml(item.label)+'</span></button>';}).join('')||'<div class="navian-empty">見つかりませんでした。別の言葉で検索してね。</div>';
+ const shown=items.slice(0,navianShowLimit);
+ const moreBtn=$('navianMore');if(moreBtn){moreBtn.hidden=items.length<=shown.length;moreBtn.textContent='もっと見る（'+shown.length+' / '+items.length+'件）';}
+ $('navianGrid').innerHTML=shown.map(item=>{const id=item.kind==='character'?'navichar:'+item.id:item.kind==='asset'?'asset:'+item.id:'navian:'+item.set.id+':'+item.name;const active=characters.some((c,i)=>c.id===id&&i===selectedChar);return '<button class="navian-card '+(active?'active':'')+'" type="button" data-navian-id="'+id+'" data-navian-name="'+escapeHtml(item.label)+'" data-navian-src="'+item.src+'"><img loading="lazy" src="'+item.src+'" alt="'+escapeHtml(item.label)+'"><span>'+escapeHtml(item.label)+'</span></button>';}).join('')||'<div class="navian-empty">見つかりませんでした。別の言葉で検索してね。</div>';
  $('navianGrid').querySelectorAll('[data-navian-id]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.navianId;let i=characters.findIndex(c=>c.id===id);if(i<0){characters.push({id,name:btn.dataset.navianName,src:btn.dataset.navianSrc,source:id.startsWith('navichar:')?'navian-character-site':'navian-site'});i=characters.length-1;}selectedChar=i;renderChars();renderNavianLibrary();const text=$('phrase').value.trim()||'ナイス！';addSticker(text);showToast(btn.dataset.navianName+' を追加しました');}));
- const charCount=navianCharacters.length*navianExpressions.length;
- const setCounts={all:charCount+navianSets.reduce((a,s)=>a+s.names.length,0)+catalogAssets.groups.length+catalogAssets.items.length,characters:charCount,groups:catalogAssets.groups.length,items:catalogAssets.items.length};
+ const charCount=catalogAssets.characters?catalogAssets.characters.length:navianCharacters.length*navianExpressions.length;
+ const assetCount=['groups','scenes','items','toys','words','backgrounds'].reduce((a,cat)=>a+catalogAssets[cat].length,0);
+ const setCounts={all:charCount+navianSets.reduce((a,s)=>a+s.names.length,0)+assetCount,characters:charCount,groups:catalogAssets.groups.length,scenes:catalogAssets.scenes.length,items:catalogAssets.items.length,toys:catalogAssets.toys.length,words:catalogAssets.words.length,backgrounds:catalogAssets.backgrounds.length};
  navianSets.forEach(s=>setCounts[s.id]=s.names.length);
- const setLabels={all:'すべて',characters:'ナビキャラ',zako:'ナビアン',zakoEvolved:'エボナビ',zakoLastevo:'ラスナビ',boss:'ボスナビ',groups:'集合絵',items:'道具・学用品'};
+ const setLabels={all:'すべて',characters:'ナビキャラ',zako:'ナビアン',zakoEvolved:'エボナビ',zakoLastevo:'ラスナビ',boss:'ボスナビ',groups:'集合絵',scenes:'日常・学習',items:'道具・学用品',toys:'おもちゃ',words:'ことば',backgrounds:'背景'};
  document.querySelectorAll('[data-set]').forEach(btn=>{btn.classList.toggle('active',btn.dataset.set===navianFilter);const base=setLabels[btn.dataset.set];if(base&&setCounts[btn.dataset.set]!=null)btn.textContent=base+'（'+setCounts[btn.dataset.set]+'）';});
 }
-$('navianFilters').addEventListener('click',e=>{const btn=e.target.closest('[data-set]');if(!btn)return;navianFilter=btn.dataset.set;renderNavianLibrary();});
-$('navianSearch').addEventListener('input',renderNavianLibrary);
+$('navianFilters').addEventListener('click',e=>{const btn=e.target.closest('[data-set]');if(!btn)return;navianFilter=btn.dataset.set;navianShowLimit=240;renderNavianLibrary();});
+$('navianSearch').addEventListener('input',()=>{navianShowLimit=240;renderNavianLibrary();});
+$('navianMore').addEventListener('click',()=>{navianShowLimit+=240;renderNavianLibrary();});
 function renderPhraseChips(){$('phraseList').innerHTML=phrases.map(p=>'<button class="chip" type="button">'+escapeHtml(p)+'</button>').join('');$('phraseList').querySelectorAll('button').forEach(b=>b.onclick=()=>$('phrase').value=b.textContent);}
 function getSize(){return $('size').value==='custom'?Math.max(15,Math.min(100,Number($('customSize').value)||35)):Number($('size').value)}
 function dims(){return $('orientation').value==='portrait'?{w:210,h:297}:{w:297,h:210}}
@@ -320,18 +329,43 @@ async function loadCatalog(){
   const base='https://tt-sensei.github.io/navi-character-/';
   const slugOf=f=>String(f).replace(/\.[^.]+$/,'');
   const cleanName=v=>String(v||'').replace(/（[^）]*）/g,'').replace(/、.*$/,'').trim();
-  const groupSections=[
-   [data.groups,'assets/web/groups','6人の集合絵'],
-   [data.fantasy&&data.fantasy.groups,(data.fantasy&&data.fantasy.groups&&data.fantasy.groups.webBasePath)||'assets/web/fantasy/groups','ファンタジー集合絵'],
-  ];
-  catalogAssets.groups=groupSections.flatMap(([section,webBase,fallback])=>{
-   if(!section||!Array.isArray(section.files))return[];
-   return section.files.map(file=>{const slug=slugOf(file);const desc=(section.usage||{})[slug]||(section.usage||{})[slug.replace(/^group-/,'')]||'';return{kind:'asset',id:'groups:'+webBase+'/'+slug,name:slug,label:cleanName(desc)||fallback,src:base+webBase.replace(/\/$/,'')+'/'+slug+'.webp'};});
+  const sectionAssets=(cat,section,webBase,fallback)=>((section&&Array.isArray(section.files))?section.files:[]).map(file=>{
+   const slug=slugOf(file);
+   const desc=(section.usage||{})[slug]||(section.usage||{})[slug.replace(/^group-/,'')]||'';
+   return{kind:'asset',id:cat+':'+slug,name:slug,label:cleanName(desc)||fallback,keywords:desc,src:base+String(webBase).replace(/\/$/,'')+'/'+slug+'.webp'};
   });
-  if(data.items&&Array.isArray(data.items.files)){
-   const webBase=(data.items.webBasePath||'assets/web/items').replace(/\/$/,'');
-   catalogAssets.items=data.items.files.map(file=>{const slug=slugOf(file);return{kind:'asset',id:'items:'+slug,name:slug,label:(data.items.usage||{})[slug]||slug,src:base+webBase+'/'+slug+'.webp'};});
+  // ナビキャラ全ポーズ・全表情（既存30件のIDはそのまま）
+  if(data.characters){
+   const charNames={riku:'りく',sora:'そら',kai:'かい',saku:'さく',tsuki:'つき',nami:'なみ',shin:'しん先生',rin:'りん先生'};
+   const exprKeys={'01-normal-smile':'smile','02-happy':'happy','07-encouraging':'encourage','08-celebrating':'celebrate','10-confident':'confident'};
+   const exprLabels={'01-normal-smile':'笑顔','02-happy':'喜び','03-thinking':'考える','04-idea':'ひらめき','05-surprised':'びっくり','06-troubled':'困った','07-encouraging':'励まし','08-celebrating':'お祝い','09-frustrated':'くやしい','10-confident':'自信'};
+   const list=[];
+   Object.entries(data.characters).forEach(([id,ch])=>{
+    const label=charNames[id]||id;
+    (ch.expressions||[]).forEach(file=>list.push({kind:'character',id:id+':'+(exprKeys[file]||file),name:id,label:label+'（'+(exprLabels[file]||file)+'）',keywords:file,src:navianCharacterBase+id+'/expressions/'+file+'.webp'}));
+    (ch.fullbody||[]).forEach(pose=>list.push({kind:'character',id:id+':fullbody-'+pose,name:id,label:label+'（'+pose+'）',keywords:pose,src:navianCharacterBase+id+'/fullbody/'+pose+'.webp'}));
+   });
+   if(list.length)catalogAssets.characters=list;
   }
+  catalogAssets.groups=[
+   ...sectionAssets('groups',data.groups,'assets/web/groups','6人の集合絵'),
+   ...sectionAssets('fantasy-groups',data.fantasy&&data.fantasy.groups,(data.fantasy&&data.fantasy.groups&&data.fantasy.groups.webBasePath)||'assets/web/fantasy/groups','ファンタジー集合絵'),
+  ];
+  catalogAssets.scenes=[
+   ...sectionAssets('daily',data.groups&&data.groups.daily,(data.groups&&data.groups.daily&&data.groups.daily.webBasePath)||'assets/web/groups/daily','日常の集合絵'),
+   ...sectionAssets('learning',data.groups&&data.groups.learning,(data.groups&&data.groups.learning&&data.groups.learning.webBasePath)||'assets/web/groups/learning','学習の集合絵'),
+  ];
+  catalogAssets.items=sectionAssets('items',data.items,(data.items&&data.items.webBasePath)||'assets/web/items','道具・学用品');
+  catalogAssets.toys=[
+   ...sectionAssets('toys',data.toys,(data.toys&&data.toys.webBasePath)||'assets/web/toys','おもちゃ'),
+   ...sectionAssets('toys-guide',data.toys&&data.toys.guide,(data.toys&&data.toys.webBasePath)||'assets/web/toys','ギアまる'),
+  ].map(item=>({...item,keywords:(item.keywords||'')+' '+(((data.toys||{}).seriesOf||{})[item.name]||'')+' '+(((data.toys||{}).descriptions||{})[item.name]||'')}));
+  catalogAssets.words=sectionAssets('words',data.words,(data.words&&data.words.webBasePath)||'assets/web/words','ことば');
+  catalogAssets.backgrounds=[
+   ...sectionAssets('bg-daily',data.backgrounds&&data.backgrounds.daily,(data.backgrounds&&data.backgrounds.daily&&data.backgrounds.daily.webBasePath)||'assets/web/backgrounds/daily','日常の背景'),
+   ...sectionAssets('bg-factory',data.backgrounds&&data.backgrounds.factory,(data.backgrounds&&data.backgrounds.factory&&data.backgrounds.factory.webBasePath)||'assets/web/backgrounds/factory','工場の背景'),
+   ...sectionAssets('bg-fantasy',data.fantasy&&data.fantasy.backgrounds,(data.fantasy&&data.fantasy.backgrounds&&data.fantasy.backgrounds.webBasePath)||'assets/web/fantasy/backgrounds','ファンタジーの背景'),
+  ];
   renderNavianLibrary();
  }catch(e){/* 読めないときは埋め込みデータで続ける */}
 }
